@@ -1,0 +1,116 @@
+service: taller-users
+
+provider:
+  name: aws
+  runtime: nodejs18.x
+  region: us-east-1
+  stage: local
+  environment:
+    USERS_TABLE: "taller-users-local-users"
+    REFRESH_TOKENS_TABLE: "taller-users-local-refresh-tokens"
+    JWT_SECRET: "mi-clave-secreta-local" 
+
+plugins:
+  - serverless-localstack
+
+custom:
+  localstack:
+    stages:
+      - local
+    endpoint: http://localhost:4566
+
+functions:
+  Register:
+    handler: src/handlers/register.register
+    events:
+      - http:
+          path: users/register
+          method: post
+          cors: true
+
+  Login:
+    handler: src/handlers/login.login
+    events:
+      - http:
+          path: users/login
+          method: post
+          cors: true
+
+  GetUser:
+    handler: src/handlers/getUser.getUser
+    events:
+      - http:
+          path: users/{id}
+          method: get
+          cors: true
+
+  updateUser:
+    handler: src/handlers/updateUser.updateUser
+    events:
+      - http:
+          method: put
+          path: /users/{id}
+          cors:
+            origin: '*'
+            headers:
+              - Content-Type
+              - Authorization
+              - X-Api-Key
+              - X-Amz-Date
+              - X-Amz-Security-Token
+          authorizer:
+            type: CUSTOM
+            authorizerId: !ImportValue MainAuthorizerId
+
+  deleteUser:
+    handler: src/handlers/deleteUser.deleteUser
+    events:
+      - http:
+          method: delete
+          path: /users/{id}
+          cors:
+            origin: '*'
+            headers:
+              - Content-Type
+              - Authorization
+              - X-Api-Key
+              - X-Amz-Date
+              - X-Amz-Security-Token
+          authorizer:
+            type: CUSTOM
+            authorizerId: !ImportValue MainAuthorizerId
+
+resources:
+  Resources:
+    UsersTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: "taller-users-local-users"
+        AttributeDefinitions:
+          - AttributeName: userId
+            AttributeType: S
+          - AttributeName: email
+            AttributeType: S
+        KeySchema:
+          - AttributeName: userId
+            KeyType: HASH
+        GlobalSecondaryIndexes:
+          - IndexName: EmailIndex
+            KeySchema:
+              - AttributeName: email
+                KeyType: HASH
+            Projection:
+              ProjectionType: ALL
+        BillingMode: PAY_PER_REQUEST
+
+    RefreshTokensTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: "taller-users-local-refresh-tokens"
+        AttributeDefinitions:
+          - AttributeName: token
+            AttributeType: S
+        KeySchema:
+          - AttributeName: token
+            KeyType: HASH
+        BillingMode: PAY_PER_REQUEST
